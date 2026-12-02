@@ -1,10 +1,5 @@
-// screens.js - the menu screens: login, register, main menu, level select, high scores, how to play.
-// They are ordinary HTML elements shown on top of the 3D reef, which keeps drawing behind them.
-// This module only shows screens and talks to api.js; it knows nothing about the 3D game.
-
-
 import * as api from './api.js';
-import { LEVELS } from './levels.js'; // only the names and gate counts are used here
+import { LEVELS } from './levels.js';
 
 const screenNames = ['login', 'register', 'menu', 'levels', 'scores', 'help'];
 const screenEls = {};
@@ -31,9 +26,9 @@ const scoresBody = document.getElementById('scores-body');
 const scoresNote = document.getElementById('scores-note');
 
 let currentUser = null;
-let playCallback = null; // called with the level number (0, 1, 2...) when the player picks a level
+let playCallback = null;
+let logoutCallback = () => {};
 
-/** Shows one screen. showScreen(null) shows only the game. */
 export function showScreen(name) {
   for (const key of screenNames) {
     screenEls[key].classList.toggle('visible', key === name);
@@ -57,13 +52,10 @@ function setMessage(element, text, good) {
 
 function textElement(tag, text) {
   const element = document.createElement(tag);
-  element.textContent = text; // textContent, never innerHTML: everything is shown as plain text
+  element.textContent = text;
   return element;
 }
 
-// ---------------------------------------------------------------- level select
-
-/** Shows one card per level. Levels the player has not unlocked yet are greyed out. */
 export async function openLevelSelect() {
   showScreen('levels');
   levelsList.textContent = '';
@@ -88,7 +80,7 @@ export async function openLevelSelect() {
         info += ` - best score ${best}`;
       }
       card.append(textElement('strong', `Level ${number}: ${def.name}`), textElement('span', info));
-      card.addEventListener('click', () => playCallback(index)); // EVENT: a level card was clicked
+      card.addEventListener('click', () => playCallback(index));
       levelsList.appendChild(card);
     });
     levelsNote.textContent = '';
@@ -96,8 +88,6 @@ export async function openLevelSelect() {
     levelsNote.textContent = error.message;
   }
 }
-
-// ---------------------------------------------------------------- high scores
 
 function buildScoreTabs() {
   scoresTabs.textContent = '';
@@ -108,12 +98,11 @@ function buildScoreTabs() {
     button.type = 'button';
     button.className = 'tab';
     button.dataset.tab = String(tab.key);
-    button.addEventListener('click', () => openScores(tab.key)); // EVENT: a tab was clicked
+    button.addEventListener('click', () => openScores(tab.key));
     scoresTabs.appendChild(button);
   }
 }
 
-/** Opens the high score table. tab is a level number (1, 2, 3...) or 'all' for the overall table. */
 export async function openScores(tab = 1) {
   showScreen('scores');
   for (const button of scoresTabs.children) {
@@ -153,9 +142,18 @@ export async function openScores(tab = 1) {
   }
 }
 
-// ---------------------------------------------------------------- start and buttons
+export async function logoutAndShowLogin() {
+  try {
+    await api.logout();
+  } catch {
+    // even if the server cannot be reached, show the login screen
+  }
+  setUser(null);
+  logoutCallback();
+  setMessage(loginMessage, '', false);
+  showScreen('login');
+}
 
-/** After the page loads: go to the menu if the cookie is still valid, otherwise to the login. */
 export async function showStart() {
   try {
     const me = await api.getMe();
@@ -167,12 +165,11 @@ export async function showStart() {
   }
 }
 
-/** Connects the buttons and forms. onPlay(levelIndex) and onLogout() are called by the main game. */
 export function initScreens({ onPlay, onLogout }) {
   playCallback = onPlay;
+  logoutCallback = onLogout;
   buildScoreTabs();
 
-  // EVENT: login form submitted (button or Enter key)
   loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     setMessage(loginMessage, 'Logging in...', true);
@@ -194,7 +191,6 @@ export function initScreens({ onPlay, onLogout }) {
   });
   document.getElementById('go-login').addEventListener('click', () => showScreen('login'));
 
-  // EVENT: register form submitted
   registerForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (registerPass.value !== registerConfirm.value) {
@@ -214,21 +210,10 @@ export function initScreens({ onPlay, onLogout }) {
     }
   });
 
-  // EVENT: menu buttons
   document.getElementById('menu-play').addEventListener('click', openLevelSelect);
   document.getElementById('menu-scores').addEventListener('click', () => openScores(1));
   document.getElementById('menu-help').addEventListener('click', () => showScreen('help'));
-  document.getElementById('menu-logout').addEventListener('click', async () => {
-    try {
-      await api.logout();
-    } catch {
-      // even if the server cannot be reached, show the login screen
-    }
-    setUser(null);
-    onLogout();
-    setMessage(loginMessage, '', false);
-    showScreen('login');
-  });
+  document.getElementById('menu-logout').addEventListener('click', logoutAndShowLogin);
   document.getElementById('levels-back').addEventListener('click', () => showScreen('menu'));
   document.getElementById('scores-back').addEventListener('click', () => showScreen('menu'));
   document.getElementById('help-back').addEventListener('click', () => showScreen('menu'));

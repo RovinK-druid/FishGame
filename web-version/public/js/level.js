@@ -1,8 +1,3 @@
-// level.js - builds one level from its data (see levels.js): rock walls, gates, the treasure chest,
-// sea mines and predator fish. Everything of a level lives in one group, so the level can be
-// shown or hidden as a whole.
-
-
 import * as THREE from 'three';
 import { seabedHeight, WORLD_SIZE, seededRandom } from './world.js';
 import { Gate, GAP_HALF } from './gate.js';
@@ -22,10 +17,8 @@ export function createLevel(scene, def) {
 
   for (const wall of def.walls) {
     const gap = wall.gap ?? GAP_HALF;
-    // rock columns on both sides of the gap, from the gap out to the edge of the world
     for (const direction of [-1, 1]) {
       for (let x = wall.gapX + direction * (gap + 3.6); Math.abs(x) <= half + 6; x += direction * 4.5) {
-        // stack rocks up to the water surface so the fish cannot swim over the wall
         for (let y = 1; y <= 22; y += 4.2) {
           rocks.push({
             x: x + (rand() - 0.5) * 0.8,
@@ -39,7 +32,6 @@ export function createLevel(scene, def) {
     gates.push(new Gate(group, wall.gapX, wall.z, gap));
   }
 
-  // draw all wall rocks with ONE InstancedMesh (much faster than hundreds of separate meshes)
   const material = new THREE.MeshStandardMaterial({ color: 0x5b6070, flatShading: true, roughness: 1 });
   const wallMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), material, rocks.length);
   const dummy = new THREE.Object3D();
@@ -53,7 +45,6 @@ export function createLevel(scene, def) {
   });
   group.add(wallMesh);
 
-  // gates are obstacles while closed
   for (const gate of gates) {
     colliders.push(gate.collider);
   }
@@ -70,17 +61,14 @@ export function createLevel(scene, def) {
     mines,
     predators,
     colliders,
-    /** Shows or hides the whole level. */
     setActive(active) {
       group.visible = active;
     },
-    /** time = seconds since the game loaded, dt = seconds since the last frame */
     update(time, dt) {
       gates.forEach((gate) => gate.update(time));
       chest.update(time);
       mines.forEach((mine) => mine.update(time, dt));
     },
-    /** Closes every gate and puts every mine and predator back. */
     reset() {
       gates.forEach((gate) => gate.reset());
       mines.forEach((mine) => mine.reset());

@@ -1,6 +1,3 @@
-// chest.js - the treasure chest at the end of the level, with a spinning gem above it.
-// Written with help from Claude (AI assistant).
-
 import * as THREE from 'three';
 
 export class Chest {
@@ -30,7 +27,6 @@ export class Chest {
     group.position.set(x, y, z);
     scene.add(group);
 
-    // a spinning gem and a soft glow so the chest can be seen from far away
     this.gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.9), gold);
     this.gem.position.set(x, y + 5, z);
     scene.add(this.gem);

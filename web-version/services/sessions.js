@@ -1,13 +1,3 @@
-// services/sessions.js - logged-in sessions and the "remember me" cookie.
-//
-// When a player logs in, the server makes a random token and sends it to the browser in a cookie.
-// The server keeps only a HASH of the token (like a password), so someone who reads the data file
-// cannot use it to log in. On every request the browser sends the cookie back and the server
-// looks the token up.
-//
-//  - normal login:   a "session cookie" (the browser forgets it when it is closed), valid 12 hours
-//  - "remember me":  a persistent cookie that lasts 7 days.
-
 import { randomBytes, createHash } from 'node:crypto';
 import path from 'node:path';
 import { readJson, writeJson } from './jsonFile.js';
@@ -23,7 +13,6 @@ function sha256(text) {
 export class SessionStore {
   constructor(dataDir) {
     this.file = path.join(dataDir, 'sessions.json');
-    // hash of token -> { username, expires }
     this.sessions = new Map(Object.entries(readJson(this.file, {})));
     this.removeExpired();
   }
@@ -46,10 +35,6 @@ export class SessionStore {
     }
   }
 
-  /**
-   * Starts a session. Returns { token, maxAgeMs }; maxAgeMs is null for a normal session cookie.
-   * A token is 256 random bits, so it cannot be guessed.
-   */
   create(username, remember) {
     this.removeExpired();
     const token = randomBytes(32).toString('base64url');
@@ -59,7 +44,6 @@ export class SessionStore {
     return { token, maxAgeMs: remember ? REMEMBER_MS : null };
   }
 
-  /** Returns the username for a token, or null if it is unknown or expired. */
   find(token) {
     if (typeof token !== 'string' || token === '') {
       return null;

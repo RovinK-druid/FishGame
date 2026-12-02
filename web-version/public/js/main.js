@@ -1,15 +1,3 @@
-// main.js - starts the game: creates the renderer, scene and camera, then runs the game loop.
-// It connects the other modules; the details live in them.
-//
-// All levels are built when the page loads, but only one is shown at a time.
-// The 3D reef is drawn all the time. The state decides what happens:
-//   'menu'     a menu screen is on top and the camera slowly circles the start
-//   'playing'  the player swims (mines and predators are active)
-//   'puzzle'   a gate puzzle window is open (everything pauses)
-//   'complete' the treasure was reached
-//   'dead'     all lives were lost
-
-
 import * as THREE from 'three';
 import { createWorld } from './world.js';
 import { LEVELS, KEEP_CLEAR } from './levels.js';
@@ -20,20 +8,18 @@ import { updateHazards } from './hazards.js';
 import { consumePress, endFrame } from './input.js';
 import { askPuzzle, closePuzzle } from './puzzle.js';
 import { submitScore, setUnauthorizedHandler } from './api.js';
-import { initScreens, showScreen, showStart, openScores } from './screens.js';
+import { initScreens, showScreen, showStart, openScores, logoutAndShowLogin } from './screens.js';
 import * as ui from './ui.js';
 
 const WATER_COLOUR = 0x1a6fa8;
 const START_LIVES = 3;
-const PROTECTION_SECONDS = 2; // after being hurt the fish cannot be hurt again for a moment
+const PROTECTION_SECONDS = 2;
 
-// the renderer draws the 3D scene onto the canvas
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 
-// the scene holds everything; fog makes distant things fade into the water colour
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(WATER_COLOUR);
 scene.fog = new THREE.FogExp2(WATER_COLOUR, 0.025);
@@ -47,7 +33,6 @@ let levelIndex = 0;
 let level = levels[0];
 let colliders = [];
 
-/** Makes one level the active one: only it is shown, and only its walls and gates block the fish. */
 function selectLevel(index) {
   levelIndex = index;
   levels.forEach((l, i) => l.setActive(i === index));
@@ -59,7 +44,6 @@ selectLevel(0);
 const player = new Player(scene, level.def.start);
 player.snapCamera(camera);
 
-// EVENT: keep the picture correct when the browser window changes size
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -67,24 +51,23 @@ window.addEventListener('resize', () => {
 });
 
 let state = 'menu';
-let elapsed = 0;     // seconds spent swimming in this attempt (paused during puzzles)
-let mistakes = 0;    // wrong puzzle answers in this attempt
+let elapsed = 0;
+let mistakes = 0;
 let lives = START_LIVES;
-let protection = 0;  // seconds of protection left after being hurt
+let protection = 0;
 
-/** Back to the idle state behind the menu screens (the first level is shown behind the menus). */
 function resetToMenuState() {
   state = 'menu';
   ui.hideMessage();
   ui.hideComplete();
   ui.hideDead();
+  ui.hidePause();
   selectLevel(0);
   level.reset();
   player.reset(level.def.start);
   player.group.visible = true;
 }
 
-/** Starts (or restarts) the current level. */
 function restart() {
   player.reset(level.def.start);
   player.group.visible = true;
@@ -97,22 +80,22 @@ function restart() {
   state = 'playing';
   ui.hideComplete();
   ui.hideDead();
+  ui.hidePause();
 }
 
-/** Starts a level (index 0 is level 1). */
 function startGame(index) {
   selectLevel(index);
   restart();
-  showScreen(null); // hide the menu screens, show only the game
+  showScreen(null);
 }
 
-/** The player pressed E at a closed gate: show the Fish puzzle and open the gate if it is solved. */
 async function solveGate(gate) {
-  state = 'puzzle'; // everything pauses while the puzzle is open
+  state = 'puzzle';
   ui.hideMessage();
-  const result = await askPuzzle(); // browser -> our server -> Fish Game API
+  const result = await askPuzzle();
+  consumePress('Escape');
   if (state !== 'puzzle') {
-    return; // the session ended while the puzzle was open
+    return;
   }
   mistakes += result.mistakes;
   if (result.solved) {
@@ -121,7 +104,6 @@ async function solveGate(gate) {
   state = 'playing';
 }
 
-/** The treasure was reached: show the result box and save the score on the server. */
 function finishLevel() {
   state = 'complete';
   ui.hideMessage();
@@ -142,7 +124,6 @@ function finishLevel() {
     .catch((error) => ui.setScoreResult(`Score not saved: ${error.message}`));
 }
 
-/** A mine or a predator hurt the player. */
 function hurtPlayer(hit) {
   lives -= 1;
   protection = PROTECTION_SECONDS;
@@ -160,45 +141,67 @@ function hurtPlayer(hit) {
   }
 }
 
-/** Game rules for one frame while the player is swimming. */
+function pauseGame() {
+  if (state !== 'playing') {
+    return;
+  }
+  state = 'paused';
+  ui.hideMessage();
+  ui.showPause({
+    onResume: resumeGame,
+    onRestart: restart,
+    onMenu: () => { resetToMenuState(); showScreen('menu'); },
+    onLogout: () => { resetToMenuState(); logoutAndShowLogin(); },
+  });
+}
+
+function resumeGame() {
+  if (state !== 'paused') {
+    return;
+  }
+  state = 'playing';
+  ui.hidePause();
+}
+
+window.addEventListener('blur', pauseGame);
+
 function playFrame(dt) {
+  if (consumePress('Escape')) {
+    pauseGame();
+    return;
+  }
   elapsed += dt;
   player.update(dt);
   resolveCollisions(player.position, PLAYER_RADIUS, colliders);
 
-  // mines and predators
   protection = Math.max(0, protection - dt);
   const hit = updateHazards(level, player.position, PLAYER_RADIUS, dt, colliders, protection <= 0);
   if (hit) {
     hurtPlayer(hit);
   }
-  // the fish blinks while it is protected
   player.group.visible = protection <= 0 || Math.floor(protection * 10) % 2 === 0;
 
   const opened = level.gates.filter((g) => g.opened).length;
   ui.setStatus(levelIndex + 1, lives, opened, level.gates.length, mistakes, elapsed);
   if (state !== 'playing') {
-    return; // the player was just defeated
+    return;
   }
 
-  // is the fish at a closed gate?
   const gate = level.gates.find((g) => !g.opened && g.isNear(player.position));
   if (gate) {
     ui.showMessage('Gate locked! Press E and count the fish to open it.');
-    if (consumePress('KeyE')) { // EVENT: E key
+    if (consumePress('KeyE')) {
       solveGate(gate);
     }
   } else {
     ui.hideMessage();
   }
 
-  // reached the treasure?
   if (state === 'playing' && level.chest.isNear(player.position)) {
     finishLevel();
   }
 }
 
-/** Behind the menus the camera slowly circles the fish. */
 function menuCamera(time) {
   const start = level.def.start;
   const radius = 16;
@@ -210,7 +213,6 @@ function menuCamera(time) {
   camera.lookAt(start.x, start.y, start.z);
 }
 
-// If the server says the session has ended, go back to the login screen.
 setUnauthorizedHandler(() => {
   closePuzzle();
   resetToMenuState();
@@ -218,21 +220,34 @@ setUnauthorizedHandler(() => {
 });
 
 initScreens({ onPlay: startGame, onLogout: resetToMenuState });
-showStart(); // login screen or menu, depending on the cookie
+showStart();
 
-// The game loop: runs about 60 times a second
-const clock = new THREE.Clock();
+const useTimer = typeof THREE.Timer === 'function';
+const clock = useTimer ? new THREE.Timer() : new THREE.Clock();
+function frameTime() {
+  if (useTimer) {
+    clock.update();
+    return { delta: clock.getDelta(), total: clock.getElapsed() };
+  }
+  return { delta: clock.getDelta(), total: clock.elapsedTime };
+}
+
 function animate() {
   requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.05); // seconds since the last frame (capped)
+  const frame = frameTime();
+  const dt = Math.min(frame.delta, 0.05);
+  const time = frame.total;
 
-  world.update(clock.elapsedTime, dt);
-  level.update(clock.elapsedTime, dt);
+  world.update(time, dt);
+  level.update(time, dt);
+  if (state === 'paused' && consumePress('Escape')) {
+    resumeGame();
+  }
   if (state === 'playing') {
     playFrame(dt);
   }
   if (state === 'menu') {
-    menuCamera(clock.elapsedTime);
+    menuCamera(time);
   } else {
     player.updateCamera(camera, dt);
   }

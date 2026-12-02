@@ -6,7 +6,6 @@
   <title>Fish Counter</title>
   <link rel="stylesheet" href="css/style.css">
 
-  <!-- Tells the browser where to find Three.js (served by server.js) -->
   <script type="importmap">
     {
       "imports": {
@@ -19,20 +18,19 @@
 <body>
   <canvas id="game"></canvas>
 
-  <!-- shown only while playing -->
   <div id="hud">
     <h1>Fish Counter</h1>
     <p><b>W / &uarr;</b> swim forward &nbsp; <b>S / &darr;</b> reverse</p>
     <p><b>A / &larr;</b> turn left &nbsp; <b>D / &rarr;</b> turn right</p>
     <p><b>Space</b> swim up &nbsp; <b>Shift</b> swim down</p>
     <p><b>E</b> count fish to open a gate</p>
+    <p><b>Esc</b> pause menu</p>
     <p>Avoid the <b>mines</b> and the <b>predators</b>!</p>
   </div>
   <div id="status"></div>
   <div id="message"></div>
   <div id="damage-flash"></div>
 
-  <!-- the fish-counting puzzle at a gate -->
   <div id="puzzle" class="overlay">
     <div class="box">
       <h2>Checkpoint: count the fish!</h2>
@@ -43,7 +41,6 @@
     </div>
   </div>
 
-  <!-- shown when the treasure is reached -->
   <div id="overlay" class="overlay">
     <div class="box">
       <h2 id="overlay-title">Treasure found!</h2>
@@ -58,7 +55,6 @@
     </div>
   </div>
 
-  <!-- shown when all lives are lost -->
   <div id="dead" class="overlay">
     <div class="box">
       <h2>You didn't make it!</h2>
@@ -70,7 +66,19 @@
     </div>
   </div>
 
-  <!-- menu screens (drawn on top of the 3D reef) -->
+  <div id="pause" class="overlay">
+    <div class="box">
+      <h2>Paused</h2>
+      <p>Press Esc to carry on swimming.</p>
+      <div class="buttons">
+        <button id="pause-resume">Resume</button>
+        <button id="pause-restart">Restart level</button>
+        <button id="pause-menu">Main menu</button>
+        <button id="pause-logout">Log out</button>
+      </div>
+    </div>
+  </div>
+
   <div id="screen-login" class="screen">
     <form id="login-form" class="card">
       <h1>FISH COUNTER</h1>
@@ -98,9 +106,9 @@
         <input id="register-password" type="password" autocomplete="new-password" maxlength="100" placeholder="at least 8 characters" required>
       </label>
       <label>Repeat password
-        <input id="register-confirm" type="password" autocomplete="new-password" maxlength="100" required>
+        <input id="register-confirm" type="password" autocomplete="new-password" maxlength="100" placeholder="at least 8 characters" required>
       </label>
-      <p class="note">Only a salted hash of your password is saved, never the password itself.</p>
+
       <p id="register-message" class="message"></p>
       <button type="submit">Register</button>
       <button type="button" id="go-login" class="link">Back to login</button>
@@ -147,7 +155,7 @@
       <p class="text">Swim through the glowing gates to reach the treasure chest. Rock walls and closed gates block the way. Finish a level to unlock the next one: there are three, and each is harder than the last.</p>
       <p class="text">At a gate press <b>E</b> and count the <b>fish</b> in the picture (ignore the treasure chests). Pick the right number to open the gate.</p>
       <p class="text"><b>W / S</b> or <b>&uarr; / &darr;</b> swim forward / back &nbsp; <b>A / D</b> or <b>&larr; / &rarr;</b> turn<br>
-        <b>Space</b> swim up &nbsp; <b>Shift</b> swim down</p>
+        <b>Space</b> swim up &nbsp; <b>Shift</b> swim down &nbsp; <b>Esc</b> pause menu</p>
       <p class="text">Beware of the floating <b>mines</b> and the <b>predator fish</b>: each hit costs one of your three lives. Predators chase you but are slower than you, and they cannot swim through rocks or closed gates.</p>
       <p class="text">Your score on each level is based on your time (compared with a par time for that level) and your mistakes. The Overall table adds up your best score of every level.</p>
       <button id="help-back">Back</button>

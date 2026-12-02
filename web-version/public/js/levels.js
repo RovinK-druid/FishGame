@@ -1,18 +1,3 @@
-// levels.js - the data of every level. There is no drawing code here, only numbers.
-// To make a new level, add one more entry to LEVELS (and one to services/levelRules.js).
-//
-// Each level has:
-//   name       shown on the level select screen
-//   seed       makes the rock walls look the same every time
-//   start      where the fish begins (z = -66 is the "south" edge, the chest is at the far end)
-//   chest      the treasure (x, z)
-//   walls      rock walls across the reef, each with a gap closed by a gate:
-//              z = where the wall is, gapX = where the gap is, gap = half the width of the gap
-//   mines      floating sea mines as [x, height, z]
-//   predators  { x, y, z, zone, chaseSpeed?, detectRange? }: start place, the area they wander in,
-//              and (optional) how fast they chase and how far away they notice the player
-
-
 export const LEVELS = [
   {
     name: 'The Shallows',
@@ -24,11 +9,8 @@ export const LEVELS = [
       { z: 10, gapX: 20, gap: 5.5 },
     ],
     mines: [
-      // area 1: from the start to wall 1
       [-8, 6, -57], [9, 9, -52], [-2, 8, -44], [14, 5, -64],
-      // area 2: between the two walls
       [-30, 7, -18], [0, 9, -12], [28, 6, -20], [-10, 12, -4],
-      // area 3: from wall 2 to the chest
       [-10, 7, 25], [12, 10, 32], [0, 6, 44], [-20, 9, 52], [30, 8, 24],
     ],
     predators: [
@@ -88,7 +70,6 @@ export const LEVELS = [
   },
 ];
 
-/** Places where the world keeps random rocks away, so the routes stay clear. */
 export function keepClearFor(def) {
   return [
     { x: def.start.x, z: def.start.z, r: 12 },
@@ -97,5 +78,4 @@ export function keepClearFor(def) {
   ];
 }
 
-/** The keep-clear places of all levels together (the random rocks are shared by every level). */
 export const KEEP_CLEAR = LEVELS.flatMap(keepClearFor);

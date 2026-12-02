@@ -1,15 +1,9 @@
-// mine.js - a floating sea mine: a dark spiked ball on a chain with a blinking red light.
-// Touching it makes it explode (the player loses a life). It is not a solid obstacle: the fish
-// can swim through it, which is exactly the danger.
-
-
 import * as THREE from 'three';
 import { seabedHeight } from './world.js';
 
-const HIT_RADIUS = 1.6; // how close counts as touching
+const HIT_RADIUS = 1.6;
 const UP = new THREE.Vector3(0, 1, 0);
 
-// the geometry and materials are shared by all mines (saves memory)
 let shared = null;
 function sharedParts() {
   if (!shared) {
@@ -25,7 +19,6 @@ function sharedParts() {
   return shared;
 }
 
-// 14 directions for the spikes: along the axes and towards the corners of a cube
 const SPIKE_DIRECTIONS = [
   [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
   ...[-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => [x, y, z]))),
@@ -35,12 +28,11 @@ export class Mine {
   constructor(scene, x, y, z) {
     const parts = sharedParts();
     this.baseY = y;
-    this.position = new THREE.Vector3(x, y, z); // used for touching and knock-back
+    this.position = new THREE.Vector3(x, y, z);
     this.exploded = false;
-    this.age = 0; // seconds since it exploded
+    this.age = 0;
     this.phase = (x * 0.7 + z * 0.3) % (Math.PI * 2);
 
-    // the ball with its spikes
     this.group = new THREE.Group();
     this.group.add(new THREE.Mesh(parts.body, parts.metal));
     for (const dir of SPIKE_DIRECTIONS) {
@@ -49,7 +41,6 @@ export class Mine {
       spike.quaternion.setFromUnitVectors(UP, dir);
       this.group.add(spike);
     }
-    // the blinking warning light (each mine has its own material so they blink separately)
     this.lightMaterial = new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff0000, emissiveIntensity: 1 });
     const light = new THREE.Mesh(parts.light, this.lightMaterial);
     light.position.set(0, 1.55, 0);
@@ -57,14 +48,12 @@ export class Mine {
     this.group.position.copy(this.position);
     scene.add(this.group);
 
-    // the chain down to the seabed
     const floor = seabedHeight(x, z);
     const length = Math.max(0.5, y - 1.2 - floor);
     this.chain = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, length, 5), parts.chain);
     this.chain.position.set(x, floor + length / 2, z);
     scene.add(this.chain);
 
-    // the flash of the explosion
     this.blast = new THREE.Mesh(parts.blast, new THREE.MeshBasicMaterial({
       color: 0xffa030, transparent: true, opacity: 0.7, depthWrite: false,
     }));
@@ -73,7 +62,6 @@ export class Mine {
     scene.add(this.blast);
   }
 
-  /** Is the fish (a sphere at `playerPos` with radius `r`) touching this mine? */
   touches(playerPos, r) {
     return !this.exploded && this.position.distanceTo(playerPos) < HIT_RADIUS + r;
   }
@@ -93,11 +81,10 @@ export class Mine {
     this.blast.visible = false;
   }
 
-  /** time = seconds since the game loaded, dt = seconds since the last frame. */
   update(time, dt) {
     if (!this.exploded) {
-      this.group.position.y = this.baseY + Math.sin(time * 1.5 + this.phase) * 0.3; // gentle bobbing
-      const on = Math.sin(time * 4 + this.phase) > 0; // blinking light
+      this.group.position.y = this.baseY + Math.sin(time * 1.5 + this.phase) * 0.3;
+      const on = Math.sin(time * 4 + this.phase) > 0;
       this.lightMaterial.emissiveIntensity = on ? 1.2 : 0.15;
     } else if (this.blast.visible) {
       this.age += dt;

@@ -1,7 +1,3 @@
-// ui.js - the text on top of the 3D scene while playing (status, hints, result boxes).
-// It only changes the web page; it contains no game rules.
-
-
 const statusEl = document.getElementById('status');
 const messageEl = document.getElementById('message');
 const flashEl = document.getElementById('damage-flash');
@@ -17,6 +13,11 @@ const deadEl = document.getElementById('dead');
 const deadText = document.getElementById('dead-text');
 const deadRetry = document.getElementById('dead-retry');
 const deadMenu = document.getElementById('dead-menu');
+const pauseEl = document.getElementById('pause');
+const pauseResume = document.getElementById('pause-resume');
+const pauseRestart = document.getElementById('pause-restart');
+const pauseMenu = document.getElementById('pause-menu');
+const pauseLogout = document.getElementById('pause-logout');
 
 function formatTime(seconds) {
   const m = Math.floor(seconds / 60);
@@ -39,18 +40,12 @@ export function hideMessage() {
   messageEl.classList.remove('visible');
 }
 
-/** A quick red flash around the screen when the player is hurt. */
 export function flashDamage() {
   flashEl.classList.remove('active');
-  void flashEl.offsetWidth; // makes the browser restart the animation
+  void flashEl.offsetWidth;
   flashEl.classList.add('active');
 }
 
-/**
- * Shows the result box when a level is finished.
- * info: { levelNumber, seconds, mistakes, hasNext }
- * handlers: { onNext, onRestart, onScores, onMenu } are called when the buttons are clicked.
- */
 export function showComplete(info, handlers) {
   const plural = info.mistakes === 1 ? 'mistake' : 'mistakes';
   overlayTitle.textContent = info.hasNext ? `Level ${info.levelNumber} complete!` : 'You conquered the reef!';
@@ -59,14 +54,12 @@ export function showComplete(info, handlers) {
   overlayScore.textContent = 'Saving your score...';
   nextButton.style.display = info.hasNext ? '' : 'none';
   overlayEl.classList.add('visible');
-  // EVENT: the buttons of the box
   nextButton.onclick = () => { nextButton.blur(); handlers.onNext(); };
   restartButton.onclick = () => { restartButton.blur(); handlers.onRestart(); };
   scoresButton.onclick = () => { scoresButton.blur(); handlers.onScores(); };
   menuButton.onclick = () => { menuButton.blur(); handlers.onMenu(); };
 }
 
-/** Fills in the score line once the server has answered. */
 export function setScoreResult(text) {
   overlayScore.textContent = text;
 }
@@ -75,15 +68,25 @@ export function hideComplete() {
   overlayEl.classList.remove('visible');
 }
 
-/** Shows the "game over" box when all lives are lost. handlers: { onRetry, onMenu }. */
 export function showDead(text, handlers) {
   deadText.textContent = text;
   deadEl.classList.add('visible');
-  // EVENT: the two buttons of the box
   deadRetry.onclick = () => { deadRetry.blur(); handlers.onRetry(); };
   deadMenu.onclick = () => { deadMenu.blur(); handlers.onMenu(); };
 }
 
 export function hideDead() {
   deadEl.classList.remove('visible');
+}
+
+export function showPause(handlers) {
+  pauseEl.classList.add('visible');
+  pauseResume.onclick = () => { pauseResume.blur(); handlers.onResume(); };
+  pauseRestart.onclick = () => { pauseRestart.blur(); handlers.onRestart(); };
+  pauseMenu.onclick = () => { pauseMenu.blur(); handlers.onMenu(); };
+  pauseLogout.onclick = () => { pauseLogout.blur(); handlers.onLogout(); };
+}
+
+export function hidePause() {
+  pauseEl.classList.remove('visible');
 }

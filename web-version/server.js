@@ -1,19 +1,3 @@
-// server.js - Fish Counter web server (Day 4)
-//
-// 1. Serves the game files to the browser.
-// 2. Offers a JSON API:
-//      POST /api/register           { username, password }
-//      POST /api/login              { username, password, remember }  -> sets the session cookie
-//      POST /api/logout
-//      GET  /api/me                 -> { username }
-//      POST /api/puzzle             -> gets a puzzle from the Fish Game API, returns { id, image }
-//      POST /api/puzzle/:id/answer  { guess }  -> { correct }
-//      POST /api/scores             { level, seconds, mistakes } -> saves the score of a finished level
-//      GET  /api/scores?level=1..N  -> the high score table of a level (level=all: the overall table)
-//      GET  /api/progress           -> which levels are unlocked and the player's best scores
-//    Everything except register, login, logout and the static files needs a logged-in player.
-
-
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,34 +11,28 @@ import { LoginLimiter } from './services/loginLimiter.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data'); // not uploaded to GitHub
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 
 const users = new UserStore(DATA_DIR);
 const sessions = new SessionStore(DATA_DIR);
 const scores = new ScoreStore(DATA_DIR);
 const puzzles = new PuzzleStore();
 const limiter = new LoginLimiter();
-const solvedPuzzles = new Map(); // username -> puzzles solved and not yet "used" by a saved score
+const solvedPuzzles = new Map();
 
+// Event-driven programming: Express listens for HTTP requests and calls the matching handler.
 const app = express();
 app.disable('x-powered-by');
-app.use(express.json({ limit: '10kb' })); // lets routes read JSON sent by the browser
+app.use(express.json({ limit: '10kb' }));
 
-// The game itself: HTML, CSS and JavaScript in the "public" folder
 app.use(express.static(path.join(__dirname, 'public')));
-
-// Three.js is installed with npm and served from node_modules,
-// so the game does not need any outside CDN.
 app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules/three/build')));
 app.use('/vendor/three-addons', express.static(path.join(__dirname, 'node_modules/three/examples/jsm')));
 
-// API replies must never be stored by the browser
 app.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
 });
-
-// ---- cookie helpers (small, so no extra package is needed) ----
 
 function parseCookies(header) {
   const cookies = {};
@@ -69,13 +47,11 @@ function parseCookies(header) {
 
 function sendSessionCookie(res, token, maxAgeMs) {
   const parts = [`${COOKIE_NAME}=${token}`, 'Path=/', 'HttpOnly', 'SameSite=Lax'];
-  // HttpOnly: JavaScript in the page cannot read the cookie (protects against stolen sessions).
-  // SameSite=Lax: other websites cannot make the browser send it with their forms.
   if (maxAgeMs) {
-    parts.push(`Max-Age=${Math.floor(maxAgeMs / 1000)}`); // "remember me": survives closing the browser
+    parts.push(`Max-Age=${Math.floor(maxAgeMs / 1000)}`);
   }
   if (process.env.COOKIE_SECURE === 'true') {
-    parts.push('Secure'); // only sent over HTTPS (use this when the site is online)
+    parts.push('Secure');
   }
   res.append('Set-Cookie', parts.join('; '));
 }
@@ -84,7 +60,6 @@ function clearSessionCookie(res) {
   res.append('Set-Cookie', `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
 }
 
-/** Middleware: only lets logged-in players through. */
 function requireLogin(req, res, next) {
   const token = parseCookies(req.headers.cookie)[COOKIE_NAME];
   const username = sessions.find(token);
@@ -94,8 +69,6 @@ function requireLogin(req, res, next) {
   req.user = username;
   next();
 }
-
-// ---- account routes ----
 
 app.post('/api/register', async (req, res) => {
   const { username, password } = req.body ?? {};
@@ -116,7 +89,6 @@ app.post('/api/login', async (req, res) => {
   const name = await users.verify(username, password);
   if (!name) {
     limiter.recordFailure(key);
-    // the same message for "no such user" and "wrong password"
     return res.status(401).json({ error: 'Wrong username or password.' });
   }
   limiter.clear(key);
@@ -136,11 +108,9 @@ app.get('/api/me', requireLogin, (req, res) => {
   res.json({ username: req.user });
 });
 
-// ---- puzzle routes ----
-
 app.post('/api/puzzle', requireLogin, async (req, res) => {
   try {
-    const puzzle = await fetchFishPuzzle(); // server -> Fish Game API
+    const puzzle = await fetchFishPuzzle();
     const id = puzzles.create(puzzle.solution, req.user);
     res.json({ id, image: `data:${puzzle.mime};base64,${puzzle.imageBase64}` });
   } catch (error) {
@@ -164,24 +134,19 @@ app.post('/api/puzzle/:id/answer', requireLogin, (req, res) => {
   res.json({ correct: result.correct });
 });
 
-// ---- score routes ----
-
 app.post('/api/scores', requireLogin, (req, res) => {
   const { level, seconds, mistakes } = req.body ?? {};
   if (!Number.isInteger(level) || level < 1 || level > LEVEL_COUNT) {
     return res.status(400).json({ error: 'Unknown level.' });
   }
   const rule = LEVEL_RULES[level - 1];
-  // a level can only be played (and scored) after the one before it was finished
   if (level > scores.unlockedLevel(req.user)) {
     return res.status(403).json({ error: 'That level is still locked.' });
   }
-  // never trust the browser: check that the numbers are sensible for this level
   if (!Number.isFinite(seconds) || seconds < rule.minSeconds || seconds > 3600
       || !Number.isInteger(mistakes) || mistakes < 0 || mistakes > 100) {
     return res.status(400).json({ error: 'That result does not look valid.' });
   }
-  // the player must really have solved this level's gate puzzles on this server
   const solved = solvedPuzzles.get(req.user) ?? 0;
   if (solved < rule.gates) {
     return res.status(400).json({ error: `Solve all ${rule.gates} gate puzzles before saving a score.` });
@@ -206,7 +171,6 @@ app.get('/api/progress', requireLogin, (req, res) => {
   res.json(scores.progress(req.user));
 });
 
-// anything unexpected (for example broken JSON) gets a short JSON reply
 app.use((error, req, res, next) => {
   res.status(error.status || 500).json({ error: 'Bad request.' });
 });

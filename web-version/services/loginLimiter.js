@@ -1,15 +1,9 @@
-// services/loginLimiter.js - slows down password guessing.
-// After 5 wrong passwords for a username, further logins for that username are refused for
-// 10 minutes. (Trade-off: someone could lock a player out on purpose; a real service would also
-// limit by IP address or use a CAPTCHA.)
-
-
 const MAX_FAILS = 5;
 const WINDOW_MS = 10 * 60 * 1000;
 
 export class LoginLimiter {
   constructor() {
-    this.attempts = new Map(); // username -> { fails, first }
+    this.attempts = new Map();
   }
 
   isBlocked(key) {

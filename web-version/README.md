@@ -15,6 +15,11 @@ The Fish Game API (https://marcconrad.com/uob/fish/doc.php) provides the checkpo
 - A/D or Left/Right arrows: turn
 - Space: up. Shift: down
 - E at a gate: open the fish-counting puzzle. Click or press 0-9 to answer. Esc closes it.
+- Esc while swimming: pause menu (resume, restart level, main menu, log out). Leaving the browser tab also pauses.
+
+## Tests
+Run `npm test` (Node 20 or newer). It starts the server with a fake Fish API and checks accounts, sessions,
+passwords, puzzles, scores, level unlocking, that every level can be finished, and the mines and predators.
 
 ## Levels
 | Level | Name | Gates | Mines | Predators |

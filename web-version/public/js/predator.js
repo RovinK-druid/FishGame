@@ -1,18 +1,12 @@
-// predator.js - a big predator fish. It patrols its area slowly. When the player comes close it
-// chases, a bit slower than the player's top speed, so the player can escape by swimming away
-// (and rock walls and closed gates stop it, just like the player).
-// After it catches the player it backs off for a few seconds.
-
-
 import * as THREE from 'three';
 import { seabedHeight, WORLD_SIZE, WATER_TOP, seededRandom } from './world.js';
 import { resolveCollisions } from './physics.js';
 
-const RADIUS = 1.8;        // size used for collisions and for catching the player
-const PATROL_SPEED = 4;    // units per second while wandering
-const CHASE_SPEED = 9;     // default; the player's top speed is 12 (a level can set its own speed)
-const DETECT_RANGE = 32;   // default: starts chasing when the player is this close
-const LOSE_GAP = 16;       // it gives up when the player is this much further away than that
+const RADIUS = 1.8;
+const PATROL_SPEED = 4;
+const CHASE_SPEED = 9;
+const DETECT_RANGE = 32;
+const LOSE_GAP = 16;
 const CLIMB_SPEED = 3;
 const LIMIT = WORLD_SIZE / 2 - 3;
 
@@ -22,7 +16,6 @@ function wrapAngle(a) {
   return a;
 }
 
-/** Builds a low-poly predator. The nose points along +Z. */
 function buildPredator() {
   const fish = new THREE.Group();
   const skin = new THREE.MeshStandardMaterial({ color: 0x7b2d3a, flatShading: true });
@@ -44,7 +37,6 @@ function buildPredator() {
   fin.scale.x = 0.15;
   fish.add(fin);
 
-  // tail on a pivot so it can swing from side to side
   const tailPivot = new THREE.Group();
   tailPivot.position.set(0, 0, -2.7);
   const tail = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.0, 4), skin);
@@ -60,10 +52,9 @@ function buildPredator() {
     fish.add(eye);
   }
 
-  // a row of teeth under the nose
   for (let i = -3; i <= 3; i++) {
     const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.4, 4), teeth);
-    tooth.rotation.x = Math.PI; // point down
+    tooth.rotation.x = Math.PI;
     tooth.position.set(i * 0.2, -0.55, 2.55);
     fish.add(tooth);
   }
@@ -74,11 +65,6 @@ function buildPredator() {
 }
 
 export class Predator {
-  /**
-   * @param spawn { x, y, z, zone: { minX, maxX, minZ, maxZ }, chaseSpeed?, detectRange? }
-   *              where it starts and wanders, and (optional) how fast and how far it notices
-   * @param seed  makes each predator wander differently (but the same way every game)
-   */
   constructor(scene, spawn, seed) {
     this.spawn = spawn;
     this.zone = spawn.zone;
@@ -99,12 +85,11 @@ export class Predator {
   reset() {
     this.group.position.set(this.spawn.x, this.spawn.y, this.spawn.z);
     this.yaw = this.rand() * Math.PI * 2;
-    this.state = 'patrol'; // 'patrol' or 'chase'
-    this.cooldown = 0;     // seconds it keeps away after catching the player
-    this.target = null;    // where it is swimming to while patrolling
+    this.state = 'patrol';
+    this.cooldown = 0;
+    this.target = null;
   }
 
-  /** Picks a new random place to swim to inside its own area. */
   pickTarget() {
     const z = this.zone;
     this.target = new THREE.Vector3(
@@ -114,15 +99,13 @@ export class Predator {
     );
   }
 
-  /** Did it catch the player (a sphere at `playerPos` with radius `r`)? */
   touches(playerPos, r) {
     if (this.cooldown > 0) {
-      return false; // it is backing off after a bite and cannot bite again yet
+      return false;
     }
     return this.group.position.distanceTo(playerPos) < RADIUS + r;
   }
 
-  /** After a bite: swim away from the player and leave them alone for 3 seconds. */
   retreat(playerPos) {
     const p = this.group.position;
     this.cooldown = 3;
@@ -140,7 +123,6 @@ export class Predator {
     this.target = target;
   }
 
-  /** Moves the predator. dt = seconds; colliders = rocks and closed gates (see physics.js). */
   update(dt, playerPos, colliders) {
     this.time += dt;
     if (this.cooldown > 0) {
@@ -149,14 +131,12 @@ export class Predator {
     const p = this.group.position;
     const distance = p.distanceTo(playerPos);
 
-    // decide: patrol or chase (it gives up at a longer distance than it notices at)
     if (this.state === 'patrol' && this.cooldown <= 0 && distance < this.detectRange) {
       this.state = 'chase';
     } else if (this.state === 'chase' && (distance > this.detectRange + LOSE_GAP || this.cooldown > 0)) {
       this.state = 'patrol';
     }
 
-    // where to, and how fast
     let tx, ty, tz, speed, turnRate;
     if (this.state === 'chase') {
       tx = playerPos.x; ty = playerPos.y; tz = playerPos.z;
@@ -171,25 +151,20 @@ export class Predator {
       turnRate = 1.0;
     }
 
-    // turn towards the target, but only so fast: it cannot spin on the spot
     const difference = wrapAngle(Math.atan2(tx - p.x, tz - p.z) - this.yaw);
     this.yaw += THREE.MathUtils.clamp(difference, -turnRate * dt, turnRate * dt);
 
-    // it swims slowly while the target is to its side or behind it
     const facing = Math.max(0.2, Math.cos(Math.min(Math.abs(difference), Math.PI / 2)));
     p.x += Math.sin(this.yaw) * speed * facing * dt;
     p.z += Math.cos(this.yaw) * speed * facing * dt;
     p.y += THREE.MathUtils.clamp(ty - p.y, -CLIMB_SPEED * dt, CLIMB_SPEED * dt);
 
-    // stay inside the world, above the seabed and below the surface
     p.x = THREE.MathUtils.clamp(p.x, -LIMIT, LIMIT);
     p.z = THREE.MathUtils.clamp(p.z, -LIMIT, LIMIT);
     p.y = THREE.MathUtils.clamp(p.y, seabedHeight(p.x, p.z) + RADIUS, WATER_TOP - RADIUS - 1);
 
-    // rock walls and closed gates stop it, like the player
     resolveCollisions(p, RADIUS, colliders);
 
-    // looks: face the way it swims, tilt up or down, swing the tail
     this.group.rotation.y = this.yaw;
     this.group.rotation.x = -THREE.MathUtils.clamp((ty - p.y) * 0.05, -0.3, 0.3);
     this.group.userData.tailPivot.rotation.y = Math.sin(this.time * (4 + speed)) * 0.5;
